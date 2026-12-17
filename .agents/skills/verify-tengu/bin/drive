@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run a browser journey against a run.  Usage: drive <journey> [RUN_ID]
+# Journeys live in harness/journeys/<journey>.mjs. Evidence -> $RUN_DIR/evidence/<journey>/
+set -euo pipefail
+source "$(dirname "$0")/_common.sh"
+journey=${1:?usage: drive <journey> [RUN_ID]}
+load_run "${2:-}"
+"$SKILL_DIR/bin/doctor" "$RUN_ID" >/dev/null || { echo "doctor failed; run: $SKILL_DIR/bin/doctor $RUN_ID" >&2; exit 1; }
+H="$SKILL_DIR/harness"
+[[ -d "$H/node_modules/playwright-core" ]] || (cd "$H" && npm ci --silent --no-audit --no-fund)
+export BASE_URL RUN_ID EVIDENCE_DIR="$RUN_DIR/evidence/$journey"
+mkdir -p "$EVIDENCE_DIR"
+node "$H/journeys/$journey.mjs"

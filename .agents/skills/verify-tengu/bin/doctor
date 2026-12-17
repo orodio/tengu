@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Read-only: is this run's instance worth driving?  Usage: doctor [RUN_ID]
+set -uo pipefail
+source "$(dirname "$0")/_common.sh"
+load_run "${1:-}" || exit 1
+ok=1
+say() { printf "%-8s %s\n" "$1" "$2"; if [[ $1 == FAIL ]]; then ok=0; fi; return 0; }
+
+[[ -f "$RUN_DIR/cleaned" ]] && say FAIL "run $RUN_ID was already cleaned up"
+if kill -0 "$SERVER_PID" 2>/dev/null; then say ok "server pid $SERVER_PID alive"; else say FAIL "server pid $SERVER_PID not running"; fi
+owner=$(ss -ltnpH "sport = :$PORT" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+if [[ -n "$owner" ]] && [[ "$(ps -o pgid= -p "$owner" | tr -d ' ')" == "$SERVER_PID" ]]; then
+  say ok "port $PORT owned by our process group"
+else
+  say FAIL "port $PORT not owned by our server (owner pid: ${owner:-none})"
+fi
+if [[ -n "$owner" ]] && tr "\0" "\n" < "/proc/$owner/environ" 2>/dev/null | grep -qx "TENGU_DEV_DB=$TENGU_DEV_DB"; then
+  say ok "server uses database $TENGU_DEV_DB"
+else
+  say FAIL "server is not on database $TENGU_DEV_DB"
+fi
+if problems=$(usable "$BASE_URL"); then
+  say ok "usable: /sign-in renders its form and /assets/app.js is served"
+else
+  while IFS= read -r p; do say FAIL "$p"; done <<<"$problems"
+fi
+now=$(git -C "$ROOT" rev-parse --short HEAD)
+if [[ "${GIT_REV%-dirty}" == "$now" ]]; then say ok "launched at $GIT_REV (HEAD $now; code reloader picks up edits)"
+else say WARN "launched at $GIT_REV but HEAD is now $now: relaunch"; fi
+if grep -q '\[error\]' "$RUN_DIR/server.log"; then say WARN "server.log has errors: grep -nE '\\[error\\]' $RUN_DIR/server.log"; fi
+echo "run=$RUN_ID url=$BASE_URL evidence=$RUN_DIR/evidence"
+[[ $ok == 1 ]]

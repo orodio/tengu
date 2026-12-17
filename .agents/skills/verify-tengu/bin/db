@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Read-only SQL against a run's database; prints rows as JSON.
+# Usage: db "<SELECT ...>" [RUN_ID]
+set -euo pipefail
+source "$(dirname "$0")/_common.sh"
+sql=${1:?usage: db "<SELECT ...>" [RUN_ID]}
+load_run "${2:-}"
+[[ "$sql" =~ ^[[:space:]]*(select|SELECT|with|WITH) ]] || { echo "db is read-only: SELECT/WITH only" >&2; exit 2; }
+cd "$ROOT"
+TENGU_DEV_DB=$TENGU_DEV_DB SQL="$sql" mix run --no-start -e '
+  Application.ensure_all_started(:ecto_sql)
+  {:ok, _} = Tengu.Repo.start_link(pool_size: 1, log: false)
+  r = Ecto.Adapters.SQL.query!(Tengu.Repo, System.fetch_env!("SQL"))
+  r.rows |> Enum.map(&Map.new(Enum.zip(r.columns, &1))) |> Jason.encode!(pretty: true) |> IO.puts()
+' 2>/dev/null
