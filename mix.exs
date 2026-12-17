@@ -12,7 +12,41 @@ defmodule Tengu.MixProject do
       deps: deps(),
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
       listeners: [Phoenix.CodeReloader],
-      consolidate_protocols: Mix.env() != :dev
+      consolidate_protocols: Mix.env() != :dev,
+      usage_rules: usage_rules()
+    ]
+  end
+
+  # Agent docs from deps, kept tool-neutral: rules go into AGENTS.md and skills
+  # into .agents/skills (.claude/skills symlinks there). Refresh: mix usage_rules.sync
+  defp usage_rules do
+    [
+      file: "AGENTS.md",
+      # Phoenix's core rules inline (as phx.new generates them), everything else linked.
+      usage_rules: [
+        "phoenix:elixir",
+        "phoenix:phoenix",
+        "phoenix:html",
+        "phoenix:liveview",
+        {"phoenix:ecto", link: :markdown},
+        {~r/^(?!phoenix$)/, link: :markdown}
+      ],
+      skills: [
+        location: ".agents/skills",
+        package_skills: [:ash, ~r/^ash_/],
+        build: [
+          "ash-framework": [
+            description:
+              "Use this skill working with Ash Framework or any of its extensions. Always consult this when making any domain changes, features or fixes.",
+            usage_rules: [:ash, ~r/^ash_/]
+          ],
+          "phoenix-framework": [
+            description:
+              "Use this skill working with Phoenix Framework. Consult this when working with the web layer, controllers, views, liveviews etc.",
+            usage_rules: [:phoenix, ~r/^phoenix_/]
+          ]
+        ]
+      ]
     ]
   end
 
