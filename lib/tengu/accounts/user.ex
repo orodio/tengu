@@ -9,7 +9,6 @@ defmodule Tengu.Accounts.User do
   authentication do
     add_ons do
       log_out_everywhere do
-        apply_on_password_change? true
       end
 
       confirmation :confirm_new_user do
@@ -228,6 +227,9 @@ defmodule Tengu.Accounts.User do
       # Hashes the provided password
       change AshAuthentication.Strategy.Password.HashPasswordChange
 
+      change {AshAuthentication.AddOn.LogOutEverywhere.OnPasswordChange,
+              hashed_password_field: :hashed_password}
+
       # Generates an authentication token for the user
       change AshAuthentication.GenerateTokenChange
     end
@@ -242,6 +244,16 @@ defmodule Tengu.Accounts.User do
     bypass AshAuthentication.Checks.AshAuthenticationInteraction do
       authorize_if always()
     end
+  end
+
+  changes do
+    # Logs out everywhere when the password changes, except on reset, which
+    # does it in its own change list ahead of issuing its token. (Global
+    # changes run after action changes, so this one would revoke that token.)
+    change {AshAuthentication.AddOn.LogOutEverywhere.OnPasswordChange,
+            hashed_password_field: :hashed_password},
+           on: [:update],
+           where: negate(action_is(:reset_password_with_token))
   end
 
   attributes do
