@@ -109,6 +109,8 @@ defmodule Tengu.Accounts.User do
       # validates the provided email and password and generates a token
       prepare AshAuthentication.Strategy.Password.SignInPreparation
 
+      prepare Tengu.Accounts.User.Preparations.RecheckPasswordAfterSignIn
+
       metadata :token, :string do
         description "A JWT that can be used to authenticate the user."
         allow_nil? false
@@ -135,6 +137,8 @@ defmodule Tengu.Accounts.User do
 
       # validates the provided sign in token and generates a token
       prepare AshAuthentication.Strategy.Password.SignInWithTokenPreparation
+
+      prepare Tengu.Accounts.User.Preparations.RecheckPasswordAfterSignIn
 
       metadata :token, :string do
         description "A JWT that can be used to authenticate the user."
