@@ -63,4 +63,12 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix format --check-formatted
       - run: mix ash.codegen --check
-      - run: mix test
+      - run: mix test --exclude laws
+
+      - name: Formal verification (Lynx laws)
+        run: mix test --only laws
+        env:
+          LYNX_CACHE: "0"
+
+      - name: Formal verification (TLA+ password-change logout)
+        run: .claude/skills/verify-password-change-logout/scripts/check.sh
