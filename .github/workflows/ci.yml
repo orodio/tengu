@@ -42,6 +42,16 @@ jobs:
 
       - uses: actions/cache@v6
         with:
+          path: ~/.elan
+          key: ${{ runner.os }}-elan-${{ hashFiles('lean-toolchain') }}
+
+      - name: Install Elan
+        run: |
+          [ -x ~/.elan/bin/elan ] || curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v6
+        with:
           path: |
             deps
             _build
