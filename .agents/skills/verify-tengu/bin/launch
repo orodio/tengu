@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Start an isolated Tengu dev server: own database, own port, own run dir.
+# Usage: launch [RUN_ID]   Prints the run id and its env file on success.
+set -euo pipefail
+source "$(dirname "$0")/_common.sh"
+
+RUN_ID=${1:-$(date +%Y%m%d%H%M%S)$$}
+[[ "$RUN_ID" =~ ^[a-z0-9_]+$ ]] || { echo "RUN_ID must match [a-z0-9_]+" >&2; exit 2; }
+RUN_DIR="$RUNS_DIR/$RUN_ID"
+[[ -e "$RUN_DIR" ]] && { echo "run dir $RUN_DIR already exists" >&2; exit 2; }
+mkdir -p "$RUN_DIR/evidence"
+
+free_port() { node -e 's=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+PORT=$(free_port)
+# LiveDebugger binds its own port in dev; a shared one would stop a second run from booting.
+LD_PORT=$(free_port)
+DB="tengu_verify_$RUN_ID"
+BASE_URL="http://127.0.0.1:$PORT"
+
+cat > "$RUN_DIR/env" <<ENV
+RUN_ID=$RUN_ID
+RUN_DIR=$RUN_DIR
+PORT=$PORT
+LD_PORT=$LD_PORT
+BASE_URL=$BASE_URL
+TENGU_DEV_DB=$DB
+GIT_REV=$(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD -- lib config priv || echo -dirty)
+ENV
+
+cd "$ROOT"
+echo "setting up database $DB ..." >&2
+if ! TENGU_DEV_DB=$DB mix ash.setup >"$RUN_DIR/setup.log" 2>&1; then
+  echo "mix ash.setup failed; see $RUN_DIR/setup.log" >&2; tail -20 "$RUN_DIR/setup.log" >&2; exit 1
+fi
+
+TENGU_DEV_DB=$DB PORT=$PORT TENGU_LIVE_DEBUGGER_PORT=$LD_PORT setsid mix phx.server >"$RUN_DIR/server.log" 2>&1 </dev/null &
+SERVER_PID=$!
+echo "SERVER_PID=$SERVER_PID" >> "$RUN_DIR/env"
+
+for _ in $(seq 1 180); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "server exited during startup; see $RUN_DIR/server.log" >&2; tail -30 "$RUN_DIR/server.log" >&2; exit 1
+  fi
+  if usable "$BASE_URL" >/dev/null; then
+    echo "ready: $BASE_URL (run $RUN_ID)" >&2
+    echo "$RUN_ID"
+    exit 0
+  fi
+  sleep 1
+done
+echo "server not ready after 180s; see $RUN_DIR/server.log" >&2
+exit 1

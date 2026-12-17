@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stop the run's server and drop its database. Keeps $RUN_DIR (evidence + logs).
+# Usage: cleanup [RUN_ID]
+set -uo pipefail
+source "$(dirname "$0")/_common.sh"
+load_run "${1:-}" || exit 1
+
+if kill -0 "$SERVER_PID" 2>/dev/null; then
+  kill -TERM -- "-$SERVER_PID" 2>/dev/null
+  for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 0.5; done
+  kill -KILL -- "-$SERVER_PID" 2>/dev/null || true
+  echo "stopped process group $SERVER_PID" >&2
+fi
+
+[[ "$TENGU_DEV_DB" == tengu_verify_* ]] || { echo "refusing to drop $TENGU_DEV_DB" >&2; exit 1; }
+(cd "$ROOT" && TENGU_DEV_DB=$TENGU_DEV_DB mix ecto.drop --force >>"$RUN_DIR/cleanup.log" 2>&1) \
+  && echo "dropped database $TENGU_DEV_DB" >&2 || { echo "ecto.drop failed; see $RUN_DIR/cleanup.log" >&2; exit 1; }
+date -Is > "$RUN_DIR/cleaned"
+echo "evidence kept at $RUN_DIR/evidence" >&2

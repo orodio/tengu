@@ -9,7 +9,7 @@ config :tengu, Tengu.Repo,
   username: "postgres",
   password: "postgres",
   hostname: "localhost",
-  database: "tengu_dev",
+  database: System.get_env("TENGU_DEV_DB", "tengu_dev"),
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
@@ -79,3 +79,6 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+config :live_debugger,
+  port: String.to_integer(System.get_env("TENGU_LIVE_DEBUGGER_PORT", "4007"))
