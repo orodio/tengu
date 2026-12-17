@@ -64,7 +64,7 @@ status=0
 echo "== Must hold: TypeOK, StoredSessionsRevoked, NoStaleSession, ResetSessionUsable"
 run_tlc holds; rc=$?
 if [ $rc -eq 0 ]; then
-  echo "  PASS ($(grep -oE '[0-9,]+ distinct states found' "$WORK/holds.out" | head -1))"
+  echo "  PASS ($(grep -oE '[0-9,]+ distinct states found' "$WORK/holds.out" | tail -1))"
 elif [ $rc -eq 12 ]; then
   echo "  FAIL: $(grep -m1 -E 'Invariant .* is violated' "$WORK/holds.out")"
   echo "  Counterexample: $WORK/holds.out"

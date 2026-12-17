@@ -42,6 +42,16 @@ jobs:
 
       - uses: actions/cache@v6
         with:
+          path: ~/.elan
+          key: ${{ runner.os }}-elan-${{ hashFiles('lean-toolchain') }}
+
+      - name: Install Elan
+        run: |
+          [ -x ~/.elan/bin/elan ] || curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v6
+        with:
           path: |
             deps
             _build
@@ -53,4 +63,12 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix format --check-formatted
       - run: mix ash.codegen --check
-      - run: mix test
+      - run: mix test --exclude laws
+
+      - name: Formal verification (Lynx laws)
+        run: mix test --only laws
+        env:
+          LYNX_CACHE: "0"
+
+      - name: Formal verification (TLA+ password-change logout)
+        run: .claude/skills/verify-password-change-logout/scripts/check.sh
